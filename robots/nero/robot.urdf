@@ -1,0 +1,94 @@
+<?xml version="1.0"?>
+<!-- Kinematic draft only. Wheels are 0.067 m in diameter and 0.017 m wide. Track is estimated at 0.1225 m.
+     Plastic plate (type unknown) is 0.150 m tall and 0.100 m wide. Thickness (0.005 m) and placement are provisional.
+     No measured inertias, motor limits or calibration. See README.md. -->
+<robot name="nero">
+  <material name="blue"><color rgba="0.38 0.72 0.91 1"/></material>
+  <material name="dark"><color rgba="0.19 0.2 0.22 1"/></material>
+  <material name="green"><color rgba="0.48 0.76 0.38 1"/></material>
+  <link name="base_link">
+    <visual name="plate_visual">
+      <origin xyz="0.0225 0 0.055"/>
+      <geometry><box size="0.005 0.1 0.15"/></geometry>
+      <material name="blue"/>
+    </visual>
+    <collision name="plate_collision">
+      <origin xyz="0.0225 0 0.055"/>
+      <geometry><box size="0.005 0.1 0.15"/></geometry>
+    </collision>
+    <!-- Multi-cell 18650 pack, approximate envelope. -->
+    <visual name="battery_visual">
+      <origin xyz="0.037 0 0.035"/>
+      <geometry><box size="0.024 0.065 0.09"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <collision name="battery_collision">
+      <origin xyz="0.037 0 0.035"/>
+      <geometry><box size="0.024 0.065 0.09"/></geometry>
+    </collision>
+    <!-- Raspberry Pi 5, approximate envelope. -->
+    <visual name="computer_visual">
+      <origin xyz="0.030 0 0.109"/>
+      <geometry><box size="0.010 0.085 0.055"/></geometry>
+      <material name="green"/>
+    </visual>
+    <collision name="computer_collision">
+      <origin xyz="0.030 0 0.109"/>
+      <geometry><box size="0.010 0.085 0.055"/></geometry>
+    </collision>
+    <visual name="left_servo_visual">
+      <origin xyz="0 0.026 0.008"/>
+      <geometry><box size="0.040 0.044 0.040"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <collision name="left_servo_collision">
+      <origin xyz="0 0.026 0.008"/>
+      <geometry><box size="0.040 0.044 0.040"/></geometry>
+    </collision>
+    <visual name="right_servo_visual">
+      <origin xyz="0 -0.026 0.008"/>
+      <geometry><box size="0.040 0.044 0.040"/></geometry>
+      <material name="dark"/>
+    </visual>
+    <collision name="right_servo_collision">
+      <origin xyz="0 -0.026 0.008"/>
+      <geometry><box size="0.040 0.044 0.040"/></geometry>
+    </collision>
+  </link>
+
+  <link name="left_wheel">
+    <visual>
+      <origin rpy="-1.57079632679 0 0"/>
+      <geometry><cylinder radius="0.0335" length="0.017"/></geometry>
+      <material name="blue"/>
+    </visual>
+    <collision>
+      <origin rpy="-1.57079632679 0 0"/>
+      <geometry><cylinder radius="0.0335" length="0.017"/></geometry>
+    </collision>
+  </link>
+  <joint name="left_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="left_wheel"/>
+    <origin xyz="0 0.06125 0"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+
+  <link name="right_wheel">
+    <visual>
+      <origin rpy="-1.57079632679 0 0"/>
+      <geometry><cylinder radius="0.0335" length="0.017"/></geometry>
+      <material name="blue"/>
+    </visual>
+    <collision>
+      <origin rpy="-1.57079632679 0 0"/>
+      <geometry><cylinder radius="0.0335" length="0.017"/></geometry>
+    </collision>
+  </link>
+  <joint name="right_wheel_joint" type="continuous">
+    <parent link="base_link"/>
+    <child link="right_wheel"/>
+    <origin xyz="0 -0.06125 0"/>
+    <axis xyz="0 1 0"/>
+  </joint>
+</robot>

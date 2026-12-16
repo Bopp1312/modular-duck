@@ -1,7 +1,14 @@
-# Docs
+# Modular Duck documentation
 
-The [README](../README.md) is the front door — what a microduck is, and where to go. If you have
-one in front of you and want to drive it, start at the [cheat sheet](robot/cheatsheet.md).
+For the first demonstrator, see [Nero’s mechanical draft and balancing task](../robots/nero/README.md).
+
+**Designing your own robot?** Start with the [custom robot guide](robot/onboard-custom-robot.md)
+and the [four-joint profile](../deploy/profiles/four-joint.example.toml).
+The [control library design](design/robotd-design.md#library-support-for-other-morphologies)
+defines what you can reuse across bodies and where the Microduck daemon still assumes its original hardware.
+
+**Working with Microduck?** The [cheat sheet](robot/cheatsheet.md) covers the reference robot.
+The operating, installation and release guides below assume that hardware unless they explicitly say otherwise.
 
 [`faq.md`](faq.md) is the other front door: task-shaped questions from somebody building
 *against* a duck rather than changing it — running a model too heavy for the board, getting the

@@ -1,13 +1,23 @@
 # Onboard a custom robot: CAD to a trained policy
 
-This tutorial follows Jonathan's planned robot: Raspberry Pi 5, a USB U2D2, four
-Dynamixel XL430 actuators, and an apparent Waveshare Sense HAT (B) with an ICM-20948.
-It also applies to another actuator count. The joint roles and mechanical layout are
-still to be specified; four actuators do not necessarily mean four independent joints.
+This guide uses a four-joint **position-control example** with a Raspberry Pi 5,
+USB U2D2, four Dynamixel XL430 actuators and an optional Waveshare Sense HAT (B).
+For [Nero](../../robots/nero/README.md), follow the mechanical modeling steps, then
+use Nero’s proposed wheel-speed contract. Continuous wheels need a separate control path.
 
-The deliverables are a **MuJoCo MJCF model (`.xml`) with meshes**, a **training task**,
-a **robot profile (`.toml`)**, and an **exported policy (`.onnx`)**. Keep the original
-CAD assembly as the editable mechanical source. A mesh alone is not a training model.
+Use **URDF as the mechanical description** shared across tools. Keep the original
+CAD assembly for design edits. Derive the MuJoCo model from the URDF and use the
+same joint names in the control profile.
+
+| File | What belongs here |
+| --- | --- |
+| `robot.urdf` and meshes | Links, joint names, origins, axes, travel limits, geometry and inertias |
+| `robot.xml` and `scene.xml` | MuJoCo model with actuator dynamics, contacts and training scene |
+| `robot.toml` | Actuator IDs, home angles, operating limits, action scales and policy ordering |
+| `.onnx` | The actor exported after training |
+
+The Rust profile checker reads TOML only. It cannot detect a disagreement with
+your URDF. Repeat the checks in steps 3–5 whenever the mechanical design changes.
 
 ## 1. Know what you can do today
 
@@ -44,14 +54,13 @@ Include a drawing or annotated screenshot showing the body axes and each joint's
 positive rotation. Choose a consistent body convention, such as +X forward, +Y left,
 +Z up, and use it in the simulator and the eventual IMU mount transform.
 
-Prepare this table before choosing policy dimensions:
+Export or write `robot.urdf` with stable joint names. Check each parent and child
+link, joint origin, axis and limit against the assembly. If you already have a URDF,
+use it directly and record only the extra calibration details for each driven joint.
 
-| Joint name | Parent → child | Axis in joint frame | DXL ID | Zero reference | Home (rad) | Min/max (rad) |
-| --- | --- | --- | --- | --- | --- | --- |
-| Replace with joint 1 role | … | … | … | … | … | … |
-| Replace with joint 2 role | … | … | … | … | … | … |
-| Replace with joint 3 role | … | … | … | … | … | … |
-| Replace with joint 4 role | … | … | … | … | … | … |
+| URDF joint name | DXL ID | Encoder zero reference | Home (rad) | Direction |
+| --- | --- | --- | --- | --- |
+| Example: left_hip | 1 | … | … | … |
 
 For each rigid link, supply its mass, center of mass, and inertia tensor with the
 coordinate frame and units identified. Include motors, battery, Pi, wiring and payload,
@@ -71,15 +80,15 @@ actuators to joints are written down, even if some measurements are marked provi
 
 ## 3. Build the simulation asset in MJCF
 
-Use **MJCF XML as the final MuJoCo asset**. URDF is a useful intermediate if your CAD
-exporter produces one, but is optional. MuJoCo can import URDF; its native MJCF format
-supports simulation details beyond that import. See the official
-[modeling guide](https://mujoco.readthedocs.io/en/stable/modeling.html).
+Import the URDF into MuJoCo and keep the simulation additions in MJCF.
+See the official [modeling guide](https://mujoco.readthedocs.io/en/stable/modeling.html).
 
 A suggested directory in your adaptation of the **training repository** is:
 
 ```text
 assets/my_robot/
+  robot.urdf                # mechanical description exported from CAD or written by hand
+  imported.xml              # regenerated from robot.urdf
   robot.xml                 # articulated body, inertials, joints, actuators
   scene.xml                 # includes robot.xml; adds floor and lighting
   meshes/                   # per-link visual geometry
@@ -90,14 +99,9 @@ assets/my_robot/
 These are proposed project files, not assets already supplied by this repository.
 Keep the original CAD exports alongside them or in your mechanical repository.
 
-You have two routes:
-
-1. **CAD → URDF → MJCF:** inspect the CAD export for correct hierarchy, axes, limits
-   and inertials, resolve its mesh paths, then import it with MuJoCo.
-2. **CAD meshes → MJCF:** write the body hierarchy and joints directly, referencing
-   the exported meshes and measured link properties.
-
-For the URDF route, a Python environment with MuJoCo can compile and save the import:
+Resolve the URDF mesh paths before importing. Save the conversion separately so
+repeating it preserves any simulation work in `robot.xml`. If you already maintain
+a native MJCF model, skip the conversion.
 
 ```python
 from pathlib import Path
@@ -105,10 +109,11 @@ import mujoco
 
 source = Path("assets/my_robot/robot.urdf").resolve()
 model = mujoco.MjModel.from_xml_path(str(source))
-mujoco.mj_saveLastXML(str(source.with_suffix(".xml")), model)
+mujoco.mj_saveLastXML(str(source.with_name("imported.xml")), model)
 ```
 
-Inspect the result and verify mesh paths from the saved location. Conversion is a
+Check the mesh paths in `imported.xml`. For the first import, copy it to `robot.xml`.
+For later imports, review the differences and merge mechanical changes into `robot.xml` before training. Conversion is a
 starting point: it does not create your training task, tune actuators or prove that
 contacts and dynamics match the real mechanism.
 
@@ -167,8 +172,10 @@ mkdir -p local/my_robot
 cp deploy/profiles/four-joint.example.toml local/my_robot/robot.toml
 ```
 
-Replace every placeholder name, ID, home, limit and action scale with your robot's
-values. Keep `local/my_robot` as your working location or choose another; these commands
+Match each driven joint to its URDF name exactly. Leave fixed joints out of the
+profile. For each independently driven revolute joint, check that the profile limits
+stay within the URDF limits in the same zero and direction convention. Enter the
+measured ID and home angle, then choose the action scale and policy order used in training. Keep `local/my_robot` as your working location or choose another; these commands
 do not install anything. `action_scale` describes policy output scaling, not a substitute
 for a calibrated encoder zero or a driver-level coordinate transform.
 
@@ -228,7 +235,7 @@ uv run list-envs
 
 Register a **new task for your morphology**. Changing a mesh path in a Microduck task
 is insufficient: its body names, joint selections, rewards, reset poses and commands
-also refer to the original robot. There is no registered task for your four-joint robot
+also refer to the original robot. There is no registered task for this four-joint example
 yet, so a complete custom training command cannot be supplied at this stage.
 
 Implement these pieces together:
@@ -269,7 +276,7 @@ Include the actor's observation normalization in the export. Begin with a feed-f
 actor to make replay easier; use recurrence only with the supported explicit-state
 contract described in [recurrent policies](../recurrent-policies.md).
 
-For your proposed four-joint contract, test the export through `ProfilePolicy` using the
+For the four-joint example, test the export through `ProfilePolicy` using the
 validated profile; the existing `policy-rehearsal` executable is still alpha-specific.
 This custom replay tool has not been wired into a CLI yet. The profile-aware loader and
 its test fixtures are in `duck-control`, not a replacement deployment command.
@@ -346,8 +353,9 @@ to this robot.
 
 ## What to provide when the CAD is ready
 
-Provide the native assembly or STEP export, separate link meshes, the joint table from
-step 2, link mass properties, motor gearing/couplings, and the IMU mounting transform.
+Provide the URDF and its referenced meshes, the calibration table from step 2,
+motor gearing or couplings, and the IMU mounting transform. Include CAD or STEP files
+if the geometry still needs work.
 Also state the first behavior you want to train. With those inputs, the next concrete
 artifacts are a robot-specific `robot.xml`/`scene.xml`, a measured profile, and a registered
 training task. A trained policy follows after those artifacts pass simulation checks.

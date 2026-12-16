@@ -1,39 +1,75 @@
-<p align="center">
-  <img src="https://github.com/user-attachments/assets/c2f7c245-8217-46a1-8d1e-e0ba967cd969" alt="microduck" width="820">
-</p>
+# Modular Duck
 
-<h1 align="center">Microduck</h1>
+**Build a robot with a different body and reuse Microduck’s control software.**
 
-<p align="center">
-  <em>A tiny biped robot that moves using reinforcement learning policies.</em>
-</p>
+Modular Duck is a fork of [Pollen Robotics’ Microduck](https://github.com/pollen-robotics/microduck).
+Our first demonstrator is [Nero](robots/nero/README.md), a two-wheel robot designed
+to balance while tracking forward speed and yaw rate. Its [draft URDF](robots/nero/robot.urdf)
+shows the mechanical layout. Wheel control and training are planned work.
 
-<p align="center">
-  <a href="https://pollen-robotics.com/microduck"><b>Get yours here</b></a> ·
-  <a href="docs/robot/cheatsheet.md">Cheat sheet</a> ·
-  <a href="https://github.com/pollen-robotics/microduck_rl">Training the policies</a> ·
-  <a href="docs/design/architecture.md">How it works</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a>
-</p>
+Start with a **URDF** describing the links, joints and geometry of your robot.
+For position-controlled robots, use the same joint names in a **TOML profile** to tell the Rust control library
+which motors to address and how to map sensor readings and policy outputs.
+Today you carry those names and limits over manually.
 
-<p align="center">
-  <a href="https://github.com/pollen-robotics/microduck/actions/workflows/ci.yml"><img src="https://github.com/pollen-robotics/microduck/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-</p>
+[Design your robot](docs/robot/onboard-custom-robot.md) · [Example profile](deploy/profiles/four-joint.example.toml) · [Docs](docs/README.md) · [Contribute](CONTRIBUTING.md)
 
----
+## What changes in this fork?
 
-**This repo is the duck's brain.** About 25 cm and 800 g of robot, run by a handful of daemons on a
-Rockchip RK3566: a 50 Hz control loop driving fifteen servos from neural policies, the radios and
-the camera, and the update machinery that gets new software onto a robot without bricking it.
+| | Microduck reference robot | Modular Duck additions |
+|---|---|---|
+| Body | 15 actuators in a fixed layout | Choose the actuator count in Rust and map the joints in TOML |
+| Policy | The original policy takes 61 inputs and returns 14 actions | Derive input and action counts from the profile |
+| Joint order | Built into the robot model | List joints in training order, even when the hardware order differs |
+| Testing | Run the duck in MuJoCo | Exercise other joint counts with fake hardware and a simulator connection |
+| Deployment | The existing daemon runs Microduck | Custom bodies work at the library level today |
 
-Everything you need to run a Microduck is here. **If you want one,
-[get yours here](https://pollen-robotics.com/microduck).**
+**Can I run my own robot yet?** You can validate a profile and use it in Rust.
+The shipped `robotd` still runs the Microduck layout. A custom robot needs its own
+training task, hardware drivers and daemon integration. See the
+[control library design](docs/design/robotd-design.md#library-support-for-other-morphologies)
+for the exact boundary.
 
-The policies it runs are trained next door, in
-**[microduck_rl](https://github.com/pollen-robotics/microduck_rl)** — MuJoCo and PPO, the sim2real
-recipe, and the export to ONNX that this repo loads.
+## Try a four-joint robot profile
 
-## It does things
+This separate example exercises position control with four joints.
+
+With the [build prerequisites](CONTRIBUTING.md#building-and-testing) installed,
+run this from the repository root. It reads a local file without opening a motor bus.
+
+```bash
+cargo run -p duck-control --example check-profile -- deploy/profiles/four-joint.example.toml
+```
+
+```text
+four-joint-example: 4 joints, 21 observations, 4 actions
+```
+
+Try swapping two names in a copy of the example’s `policy.joints` list. The counts
+stay the same, but the two policy outputs now drive different joints. That’s why the
+training environment and the runtime need to agree on ordering as well as dimensions.
+
+## Take a design from CAD to control
+
+1. **Model the body.** Follow the [custom robot guide](docs/robot/onboard-custom-robot.md)
+   to export a URDF from CAD and build a MuJoCo model from it. The guide uses a proposed Raspberry Pi 5,
+   U2D2 and four Dynamixel XL430s as a worked example.
+2. **Define the policy inputs and outputs.** Copy the [example profile](deploy/profiles/four-joint.example.toml)
+   and [check the mapping](docs/robot/onboard-custom-robot.md#5-write-the-robot-profile-and-check-the-mapping).
+   The example angles and IDs are placeholders.
+3. **Train and compare.** Adapt the separate [microduck_rl](https://github.com/pollen-robotics/microduck_rl)
+   training code for your model, then [compare exported ONNX actions](docs/robot/onboard-custom-robot.md#7-export-and-validate-the-policy)
+   with the training actor.
+4. **Plan hardware integration.** Review the [remaining deployment work](docs/robot/onboard-custom-robot.md#9-integrate-rehearse-and-deploy--pending-implementation)
+   before connecting a custom body.
+
+## Microduck reference robot
+
+The original robot remains the working example for the complete stack. The videos
+and operating guides below cover Microduck hardware.
+
+<details>
+<summary>Watch the original Microduck walk, roll, pick things up and recover from a fall</summary>
 
 <table>
 <tr>
@@ -65,9 +101,9 @@ recipe, and the export to ONNX that this repo loads.
 
 It also sits, kicks a ball, rolls forward on command, and quacks in a voice that is its own.
 
-## Where to find things
+</details>
 
-### You have a duck
+### Operate Microduck
 
 | | |
 |---|---|
@@ -76,7 +112,7 @@ It also sits, kicks a ball, rolls forward on command, and quacks in a voice that
 | [`duckctl`](docs/robot/duckctl.md) | The robot from a laptop over Bluetooth, with no network and no ssh. |
 | [Updates](docs/robot/cheatsheet.md#updates-updaterd) | Install, roll back, pin. Every update is verified, health-gated and reversible. |
 
-### You are building on it
+### Develop on Microduck
 
 | | |
 |---|---|
@@ -90,7 +126,7 @@ It also sits, kicks a ball, rolls forward on command, and quacks in a voice that
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Building, testing, layout, conventions, releasing. |
 | [Docs index](docs/README.md) | Everything, including the design pages and the open problems. |
 
-## Under the hood
+### Under the hood
 
 Rust, no framework, one workspace. `robotd` owns the control loop and the motor bus; `updaterd`
 installs signed releases and rolls them back when a robot comes up unhealthy; `configd` owns wifi
@@ -102,6 +138,8 @@ same calls.
 The interesting decisions are written down: [`docs/design/`](docs/design/) is why things are the
 way they are, and [`docs/project/`](docs/project/) is what has gone wrong and what would close it.
 
-## A note on ducks
+## Credits and license
 
-No duck was harmed in the making of this robot. Several were consulted.
+Modular Duck builds on [Microduck](https://github.com/pollen-robotics/microduck)
+by Pollen Robotics and its contributors. The code is distributed under the
+[Apache License 2.0](LICENSE).

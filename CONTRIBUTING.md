@@ -1,7 +1,24 @@
-# Contributing
+# Contributing to Modular Duck
 
-For working on the daemons themselves. To use a robot rather than change it, see the
-[README](README.md).
+For a new robot design, start with the [onboarding guide](docs/robot/onboard-custom-robot.md).
+For changes to the shared control library, read the
+[profile and backend contract](docs/design/robotd-design.md#library-support-for-other-morphologies).
+
+## Working across robot designs
+
+The [profile tests](duck-control/tests/profiles.rs) exercise different joint counts and
+check that the original Microduck observations stay unchanged. Run them from the repository root
+after installing the [build prerequisites](#building-and-testing).
+
+```bash
+cargo test -p duck-control --test profiles
+```
+
+When changing joint mapping, include a case where the policy order differs from the
+hardware order. A test that only checks array lengths will miss swapped joints.
+
+The board, image and release instructions below describe the upstream Microduck environment.
+A fork needs its own release configuration before it can distribute updates.
 
 ## Building and testing
 
@@ -135,7 +152,7 @@ process. [`docs/project/roadmap.md`](docs/project/roadmap.md) has what actually 
 
 ## Media in the README
 
-The videos and the hero image are **GitHub attachments, not files in this repo**: drop a clip into
+The Microduck reference videos are **GitHub attachments, not files in this repo**: drop a clip into
 the comment box of any issue or pull request and GitHub hands back a
 `https://github.com/user-attachments/assets/<id>` URL. Nothing to commit, nothing to keep in sync —
 and nothing in a clone either, so those tiles are blank without a network.

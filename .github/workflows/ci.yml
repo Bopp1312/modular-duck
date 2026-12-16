@@ -48,6 +48,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check Nero URDF geometry
+        run: python3 robots/nero/test_urdf.py
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
